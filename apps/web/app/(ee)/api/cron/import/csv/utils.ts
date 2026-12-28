@@ -62,33 +62,47 @@ export async function sendCsvImportEmails({
 
   const ownerEmail = workspace?.users[0].user.email ?? "";
 
+  const notifications = [];
+
   if (count > 0) {
-    sendEmail({
-      subject: `Your CSV links have been imported!`,
-      to: ownerEmail,
-      react: LinksImported({
-        email: ownerEmail,
-        provider: "CSV",
-        count,
-        links: workspace?.links ?? [],
-        domains,
-        workspaceName: workspace?.name ?? "",
-        workspaceSlug: workspace?.slug ?? "",
+    notifications.push(
+      sendEmail({
+        subject: `Your CSV links have been imported!`,
+        to: ownerEmail,
+        react: LinksImported({
+          email: ownerEmail,
+          provider: "CSV",
+          count,
+          links: workspace?.links ?? [],
+          domains,
+          workspaceName: workspace?.name ?? "",
+          workspaceSlug: workspace?.slug ?? "",
+        }),
       }),
-    });
+    );
   }
 
   if (errorLinks.length > 0) {
-    sendEmail({
-      subject: `Some CSV links failed to import`,
-      to: ownerEmail,
-      react: LinksImportErrors({
-        email: ownerEmail,
-        provider: "CSV",
-        errorLinks,
-        workspaceName: workspace?.name ?? "",
-        workspaceSlug: workspace?.slug ?? "",
+    notifications.push(
+      sendEmail({
+        subject: `Some CSV links failed to import`,
+        to: ownerEmail,
+        react: LinksImportErrors({
+          email: ownerEmail,
+          provider: "CSV",
+          errorLinks,
+          workspaceName: workspace?.name ?? "",
+          workspaceSlug: workspace?.slug ?? "",
+        }),
       }),
-    });
+    );
+  }
+
+  // A failed notification must not prevent cleanup of the completed import.
+  const results = await Promise.allSettled(notifications);
+  for (const result of results) {
+    if (result.status === "rejected") {
+      console.error("Failed to send CSV import notification", result.reason);
+    }
   }
 }
